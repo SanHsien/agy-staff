@@ -164,3 +164,7 @@ Respond in the user's language.
 ## 授權條款
 
 MIT License — 詳見 [LICENSE](LICENSE)。
+
+---
+
+[![Support me on Ko-fi](https://ko-fi.com/img/githubbutton_sm.svg)](https://ko-fi.com/SanHsien)
