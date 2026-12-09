@@ -188,8 +188,13 @@ if ($LASTEXITCODE -ne 0) {
 
 Write-Host "==> Checking upstream updates"
 python tools/check_upstream_updates.py --strict
-if ($LASTEXITCODE -ne 0) {
-    throw "Upstream check failed with exit code $LASTEXITCODE"
+# Exit-code contract (tools/check_upstream_updates.py): 1 = upstream has pending items to review
+# (a notification, owned by the "Upstream check" workflow), 2 = the check itself could not run.
+# Pending upstream work must not turn a code gate red; only a real checker error does.
+if ($LASTEXITCODE -eq 1) {
+    Write-Warning "Upstream has pending items to review (exit 1). Not a test failure; see the Upstream check workflow report."
+} elseif ($LASTEXITCODE -ne 0) {
+    throw "Upstream check could not complete (exit code $LASTEXITCODE)"
 }
 
 Write-Host "WINDOWS DEV CHECK GREEN"
