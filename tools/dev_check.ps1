@@ -193,8 +193,11 @@ python tools/check_upstream_updates.py --strict
 # Pending upstream work must not turn a code gate red; only a real checker error does.
 if ($LASTEXITCODE -eq 1) {
     Write-Warning "Upstream has pending items to review (exit 1). Not a test failure; see the Upstream check workflow report."
+    # A native command's exit code survives as the script's exit code under `-File`; clear the handled notification.
+    $global:LASTEXITCODE = 0
 } elseif ($LASTEXITCODE -ne 0) {
     throw "Upstream check could not complete (exit code $LASTEXITCODE)"
 }
 
 Write-Host "WINDOWS DEV CHECK GREEN"
+exit 0

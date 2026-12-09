@@ -87,3 +87,31 @@ for (const shell of SHELLS) {
     },
   );
 }
+
+// The final upstream step must treat exit 1 (pending review) as a notification but still fail on any other non-zero code.
+// In CI the `shell: pwsh` wrapper exits with $LASTEXITCODE, so the handled exit 1 has to be cleared:
+// this test runs the real tail of dev_check.ps1 with a fake `python` and checks the process exit code.
+for (const shell of SHELLS) {
+  for (const [fake, expectCode] of [[0, 0], [1, 0], [2, 1], [3, 1]]) {
+    test(
+      `${shell}: upstream check exit ${fake} ends the gate with exit code ${expectCode}`,
+      { skip: process.platform !== 'win32' && 'dev_check.ps1 is the Windows gate' },
+      t => {
+        const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'agy-devcheck-up-'));
+        t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+        const src = fs.readFileSync(DEV_CHECK, 'utf8');
+        const marker = 'Write-Host "==> Checking upstream updates"';
+        const at = src.indexOf(marker);
+        assert.notEqual(at, -1, 'dev_check.ps1 must keep the upstream step');
+        const script = path.join(dir, 'tail.ps1');
+        fs.writeFileSync(script, `function python { cmd /c exit ${fake} }\n${src.slice(at)}`);
+        // Mirrors the GitHub Actions `shell: pwsh` wrapper, which ends the step with the last native exit code.
+        const wrapper = `. '${script}'; if (Test-Path -LiteralPath variable:\LASTEXITCODE) { exit $LASTEXITCODE }`;
+        const res = spawnSync(shell, ['-NoProfile', '-Command', wrapper], { encoding: 'utf8', windowsHide: true });
+        assert.equal(res.status, expectCode, res.stdout + res.stderr);
+        if (expectCode === 0) assert.match(res.stdout, /WINDOWS DEV CHECK GREEN/);
+        else assert.doesNotMatch(res.stdout, /WINDOWS DEV CHECK GREEN/);
+      },
+    );
+  }
+}
