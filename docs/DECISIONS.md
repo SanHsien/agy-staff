@@ -198,3 +198,10 @@ release `v0.7.4`、PR 至 #41、issue 至 #40。水位表示已審閱覆蓋，�
 
 - 驗收：新增兩則測試（`tests/modes.test.mjs` 的 Neon alias／xhigh／bare family 斷言，`tests/triage.test.mjs` 的 Neon 不可用時的相容建議）在舊程式上紅（`unknown model id "neon"`），移植後綠。真實 agy 帳號下的 Neon 呼叫未實測（遵守 2026-10-27 政策）。
 - 水位：`reviewed_through` `2b78b45` → `50090900874d9f0cb11dd2d82c1f374c20656541`、`reviewed_release` v0.9.2 → v0.9.3、PR 60 → 63、issue 維持 59、日期 2026-11-22；`monitored` 加入 #62。
+
+## 2026-12-21：放寬 Antigravity `agy -p` 政策
+
+- 決策：維護者 2026-12-21 依 Antigravity 條款第 6 條（允許「從另一個 harness 當工具或子代理呼叫」與「headless 模式使用 CLI」）放寬 2026-10-27 政策。Claude Code、Codex、Hermes 等 agent 以未修改的官方 CLI 呼叫 `agy -p` 現在允許，包含本外掛的委派與驗收腳本；界線以 `agent-assets` `rules/GLOBAL_RULES.md` 第 14 條為準。
+- 仍禁止：把 Antigravity OAuth token／登入憑證用在第三方軟體、把 `agy` 包成原始模型代理（antigravity-manager／8045、opencodex `google-antigravity`、Hermes `custom:agy`）、修改或繞過 runtime、多人共用訂閱、規避偵測。
+- 影響：ROADMAP 的「以真實 `agy` 做端到端驗收」由中期移到近期（維護者本機 `agy` 1.5.9）；「刻意不做」改成只列仍禁止的轉送與繞過。2026-10-27 與 11-22 之前的紀錄（含「遵守 2026-10-27 政策」「#45 與政策衝突」）是當時事實，不改。
+- #45（account relay）的 2026-11-08 reject 判定不因此改變：它牽涉跨帳號輪替與憑證，不屬於「未修改官方 CLI 呼叫」。

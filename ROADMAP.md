@@ -10,12 +10,12 @@ Windows 優先維護 fork（上游 `keli-wen/agy-staff`，預設分支 `master`�
 ## 近期：可以直接動手
 | 項目 | 為什麼 | 驗收方式 | 建議執行者 | 證據 |
 | --- | --- | --- | --- | --- |
+| 以真實 `agy` 做端到端驗收 | 維護者 2026-12-21 已放寬 Antigravity 政策（條款第 6 條允許從另一個 harness 以未修改的官方 CLI 呼叫 `agy -p`），原本因舊政策擋住的真實驗收現在可做；假 `agy`（`tests/fake-agy.mjs`）只覆蓋行為，沒驗過真實 CLI | 用維護者本機 `agy` 1.5.9 跑一次委派（至少 `agy models` 與一則 headless 委派，含 Neon／Hydrogen 選模與 11-22 移植的 Neon 路徑），結果與日期寫進 `docs/DEVELOPMENT.md`；只用官方未修改 CLI，不轉送 OAuth token、不包成模型代理、不多人共用 | Claude Sonnet | `docs/DECISIONS.md`「2026-12-21」；`agent-assets` `rules/GLOBAL_RULES.md` 第 14 條；`tests/continuation.test.mjs:85`（假 agy） |
 
 ## 中期：等條件成立再做
 | 項目 | 觸發條件 | 驗收方式 | 建議執行者 | 證據 |
 | --- | --- | --- | --- | --- |
 | 同步上游新 release 或新 PR／issue | `Upstream check` workflow 在 `main` 轉為 failure（上游有未審項目，不是工具壞），或 `monitored` 報 PR #62 head／state 改變 | 逐筆判斷寫進 `docs/UPSTREAM.md` 與 `docs/DECISIONS.md`；`python tools/check_upstream_updates.py --strict` exit 0；完整 gate 綠後才推進 `tools/upstream_baseline.json`；PR 只打 `SanHsien/agy-staff` | Claude Sonnet | `tools/upstream_baseline.json`；`docs/DECISIONS.md` 決策一（`track: release`）；`Upstream check` workflow 結果（見現況段） |
-| 以真實 `agy` 做端到端驗收 | 維護者改用 `GEMINI_API_KEY` 或 Vertex 作為驗收通道，或另行明確決定允許 | 由維護者本人在互動環境以該通道跑一次委派，結果與日期寫進 `docs/DEVELOPMENT.md`；不得由 agent 自動呼叫 `agy -p` | 維護者 | 維護者 2026-10-27 政策；`tests/continuation.test.mjs:85`（假 agy） |
 | 查清 Full gate 的時序敏感測試是環境問題還是真缺陷 | 在高負載機器上 Jobs-Observation 失敗、Modes-Continuation 與 Regressions-Recovery 批次逾時，連乾淨 base 也失敗；沒有在閒置機器上確認過 | 在閒置機器（或遠端 CI）以 `powershell.exe -NoProfile -File tools/dev_check.ps1` 跑 Full：exit 0，或對每個失敗測試給出根因並加固；`BatchTimeoutSec`、`OverallTimeoutSec` 參數維持可設定（`tools/dev_check.ps1:4-5`） | Claude Opus | 深掃報告（2026-10-26）「本機測試證據與限制」；2026-10-31：streaming hard-deadline 根因為 `companion/stream-worker.mjs:80` 同步 CIM 查詢（測試 fake 已改 20000ms）；同檔 cancel 測試（`tests/streaming.test.mjs:76`）在負載下仍偶發 `1 !== 0` |
 | 採用停放的 Windows 非阻塞 CIM 行程查詢 patch | 在閒置機器或 CI 重現 worker 啟動被 CIM 查詢拖慢，或有使用者回報 | 重現步驟與修前耗時記錄；修正後同情境耗時下降；cancel 與清理識別測試全綠；patch 由維護者另存，完整 SHA-256 `48C72715FFFE8D8B85A98DE78C28AAB3CC80C6A04433C8D11ADB74832D21713B`；拿不到 patch 時從頭重寫 | Claude Opus | 接續開發報告（2026-10-26）「找到的未完成線索」。2026-10-31 本機重現：hard-deadline 測試 `--timeout 800ms`、fake 5000ms，3/3 以 exit 0 結束，硬期限超時 ≥4.2s，根因是 `companion/stream-worker.mjs:80` 的同步 CIM 查詢 |
 | 評估引進 OpenCode host 與 bench | 維護者核准產品範圍，要把這些納入 fork | 範圍決定寫進 `docs/DECISIONS.md`；引進後 `dev_check` Full 與 CI 綠，README 雙語同步 | 維護者 | `docs/UPSTREAM.md:93`（defer，未承諾 OpenCode host） |
@@ -23,7 +23,7 @@ Windows 優先維護 fork（上游 `keli-wen/agy-staff`，預設分支 `master`�
 ## 刻意不做
 | 不做什麼 | 理由 | 什麼情況下重新考慮 |
 | --- | --- | --- |
-| 由 agent 自動經 `agy -p` 呼叫 Antigravity 個人訂閱（含 CI、排程、驗收腳本） | 維護者 2026-10-27 政策禁止第三方 agent 使用個人訂閱；測試以假 `agy` 覆蓋行為 | 改用 `GEMINI_API_KEY` 或 Vertex，或維護者另行明確決定 |
+| 把 `agy` 包成轉送 prompt 的模型代理、轉送 Antigravity OAuth token 到第三方軟體、修改或繞過 runtime、多人共用訂閱 | 條款第 6 條仍禁止；維護者 2026-12-21 已放寬的只有「以未修改的官方 `agy -p` 當子代理或工具」（含 CI、排程、驗收腳本） | 不重新考慮 |
 | 對上游提 PR、issue 或留言 | 所有對外寫入只指向 `SanHsien/agy-staff`；回貢需維護者當次對話明確授權 | 維護者在對話中明說要回貢 |
 | 改寫歷史或強推以接回上游祖先 | 單一 commit 是既定做法，同步靠逐筆審查 | 不重新考慮 |
 | 把帶 `freshness-hold` 的 action 顯示為 HELD 而非 NO FLOOR | 既有測試明確釘住此設計 | 維護者要求報表區分兩者 |
