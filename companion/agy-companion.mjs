@@ -144,6 +144,7 @@ const KNOWN_MODELS = new Set([
   'gemini-4-carbon-high', 'gemini-4-carbon-medium', 'gemini-4-carbon-low',
   'gemini-4-argon-high', 'gemini-4-argon-medium', 'gemini-4-argon-low',
   'gemini-4-hydrogen-xhigh', 'gemini-4-hydrogen-high', 'gemini-4-hydrogen-medium', 'gemini-4-hydrogen-low',
+  'gemini-helium-xhigh', 'gemini-helium-high', 'gemini-helium-medium', 'gemini-helium-low',
   'gemini-3.8-flash-high', 'gemini-3.8-flash-medium', 'gemini-3.8-flash-low',
   'gemini-3.7-flash-high', 'gemini-3.7-flash-medium', 'gemini-3.7-flash-low',
   'gemini-3.6-flash-high', 'gemini-3.6-flash-medium', 'gemini-3.6-flash-low',
@@ -151,6 +152,7 @@ const KNOWN_MODELS = new Set([
   'gemini-3.1-pro-high', 'gemini-3.1-pro-low',
   'claude-opus-5-5-low', 'claude-opus-5-5-medium', 'claude-opus-5-5-high',
   'claude-sonnet-5-5-low', 'claude-sonnet-5-5-medium', 'claude-sonnet-5-5-high',
+  'gemini-pro-orchestrator-neon', 'gemini-pro-orchestrator', 'gemini-pro-orchestrator-argon',
   'claude-sonnet-4-6', 'claude-opus-4-6-thinking', 'gpt-oss-120b-medium',
 ]);
 const MODEL_FAMILIES = {
@@ -158,6 +160,7 @@ const MODEL_FAMILIES = {
   'gemini-4-carbon': ['low', 'medium', 'high'],
   'gemini-4-argon': ['low', 'medium', 'high'],
   'gemini-4-hydrogen': ['low', 'medium', 'high', 'xhigh'],
+  'gemini-helium': ['low', 'medium', 'high', 'xhigh'],
   'gemini-3.8-flash': ['low', 'medium', 'high'],
   'gemini-3.7-flash': ['low', 'medium', 'high'],
   'gemini-3.6-flash': ['low', 'medium', 'high'],
@@ -171,6 +174,7 @@ const MODEL_ALIASES = {
   carbon: 'gemini-4-carbon',
   argon: 'gemini-4-argon',
   hydrogen: 'gemini-4-hydrogen',
+  helium: 'gemini-helium',
   flash: 'gemini-3.8-flash',
   pro: 'gemini-3.1-pro',
 };
@@ -195,8 +199,8 @@ function normalizeModel(raw, effort) {
   if (/-(low|medium|high|xhigh|thinking)$/.test(name)) return name;
   die(
     `unknown model id "${raw}". agy needs effort-suffixed ids, e.g. ` +
-      `gemini-4-neon-low|medium|high|xhigh, gemini-4-carbon-low|medium|high, gemini-4-argon-low|medium|high, gemini-4-hydrogen-low|medium|high|xhigh, gemini-3.8-flash-low|medium|high, gemini-3.1-pro-low|high. ` +
-      `Aliases accepted here: "neon" (gemini-4-neon), "carbon" (gemini-4-carbon), "argon" (gemini-4-argon), "hydrogen" (gemini-4-hydrogen), "flash" (gemini-3.8-flash), "pro" (gemini-3.1-pro), ` +
+      `gemini-4-neon-low|medium|high|xhigh, gemini-4-carbon-low|medium|high, gemini-4-argon-low|medium|high, gemini-4-hydrogen-low|medium|high|xhigh, gemini-helium-low|medium|high|xhigh, gemini-3.8-flash-low|medium|high, gemini-3.1-pro-low|high. ` +
+      `Aliases accepted here: "neon" (gemini-4-neon), "carbon" (gemini-4-carbon), "argon" (gemini-4-argon), "hydrogen" (gemini-4-hydrogen), "helium" (gemini-helium), "flash" (gemini-3.8-flash), "pro" (gemini-3.1-pro), ` +
       `optionally combined with --effort. Run \`agy models\` for the full list.`
   );
 }
@@ -265,7 +269,8 @@ function die(msg, code = 1) {
 
 function sh(cmd, args, opts = {}) {
   const r = spawnSync(cmd, args, { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, windowsHide: true, ...opts });
-  return { code: r.status ?? -1, out: (r.stdout || '').trim(), err: (r.stderr || '').trim() };
+  // Only the end: the first line of `git status --porcelain` can start with a space (" M f").
+  return { code: r.status ?? -1, out: (r.stdout || '').trimEnd(), err: (r.stderr || '').trim() };
 }
 
 const repoRootCache = new Map();
@@ -655,7 +660,7 @@ function recommendCompatibleModel(requestedModel, availableModelIds) {
     const sameEffort = availableModelIds.filter((id) => id.endsWith(`-${effort}`));
     if (sameEffort.length > 0) {
       const preferredOrder = [
-        ...(isFourSeries ? [`gemini-4-carbon-${effort}`, `gemini-4-argon-${effort}`, `gemini-4-neon-${effort}`] : []),
+        ...(isFourSeries ? [`gemini-4-carbon-${effort}`, `gemini-4-neon-${effort}`, `gemini-4-argon-${effort}`] : []),
         `gemini-4-hydrogen-${effort}`,
         `gemini-3.8-flash-${effort}`,
         `gemini-3.7-flash-${effort}`,
@@ -686,11 +691,11 @@ function recommendCompatibleModel(requestedModel, availableModelIds) {
 
   if (isFourSeries) {
     if (effort === 'xhigh') {
-      for (const candidate of ['gemini-4-carbon-high', 'gemini-4-argon-high', 'gemini-4-neon-high']) {
+      for (const candidate of ['gemini-4-carbon-high', 'gemini-4-neon-high', 'gemini-4-argon-high']) {
         if (availableModelIds.includes(candidate) && candidate !== requestedModel) return candidate;
       }
     }
-    for (const prefix of ['gemini-4-carbon-', 'gemini-4-argon-', 'gemini-4-neon-']) {
+    for (const prefix of ['gemini-4-carbon-', 'gemini-4-neon-', 'gemini-4-argon-']) {
       const match = availableModelIds.find((id) => id.startsWith(prefix) && id !== requestedModel);
       if (match) return match;
     }
@@ -886,6 +891,8 @@ function isResponseTimeout(payload, native) {
 function triageResult({ payload, stderr, exit, agy }, mode, profile, profileSource, requestedModel, jobId = null) {
   const status = (payload.status || '').toUpperCase();
   const response = (payload.response || '').trim();
+  const denied = agy?.denied_actions?.join(', ') || '';
+  const deniedNote = denied ? `agy auto-denied tool call(s): ${denied}.` : '';
   const convNote = payload.conversation_id
     ? `\nConversation id (you can still continue it${jobId ? ` with \`continue --job ${jobId}\`` : ''}): ${payload.conversation_id}`
     : '';
@@ -903,6 +910,7 @@ function triageResult({ payload, stderr, exit, agy }, mode, profile, profileSour
       process.stderr.write(
         `agy-staff warning: agy reported status ${payload.status || 'unknown'} (exit ${exit}) ` +
           'but returned response text — delivering it for assessment.\n' +
+          (deniedNote ? `${deniedNote}\n` : '') +
           (payload.error ? `agy error: ${payload.error}\n` : '') +
           (stderr ? `agy stderr: ${stderr}\n` : '')
       );
@@ -919,6 +927,7 @@ function triageResult({ payload, stderr, exit, agy }, mode, profile, profileSour
     }
 
     let msg = `agy reported an error (status ${payload.status || 'unknown'}, exit ${exit}).`;
+    if (deniedNote) msg += `\n${deniedNote}`;
     if (payload.error) msg += `\nagy error: ${payload.error}`;
     if (stderr) msg += `\nagy stderr: ${stderr}`;
     const hints = [];
@@ -936,18 +945,31 @@ function triageResult({ payload, stderr, exit, agy }, mode, profile, profileSour
     die(msg + convNote);
   }
 
-  if (response) return response;
+  // agy keeps status SUCCESS / exit 0 even when headless mode auto-denied a
+  // tool call; the denial is only visible in payload.denied_actions.
+  if (response) {
+    if (denied) {
+      process.stderr.write(
+        `agy-staff warning: agy auto-denied tool call(s) [${denied}] in headless mode; ` +
+          'the response may be incomplete — verify it before relying on it.\n'
+      );
+    }
+    return response;
+  }
 
   // status SUCCESS but nothing came back
   if (mode === 'ask') {
     die(
-      'unexpected: agy returned success with an empty answer, but ask uses no tools, so this cannot be a ' +
-        'permission denial. Please report it (include the agy stderr below if any).' +
+      (denied
+        ? `unexpected: agy returned success with an empty answer and auto-denied tool call(s): ${denied}.`
+        : 'unexpected: agy returned success with an empty answer, but ask uses no tools, so this cannot be a ' +
+          'permission denial. Please report it (include the agy stderr below if any).') +
         (stderr ? `\n\nagy stderr:\n${stderr}` : '') +
         convNote
     );
   }
   let msg = 'agy returned an empty response (status SUCCESS but no content).';
+  if (deniedNote) msg += `\n${deniedNote}`;
   if (profile === 'restricted') {
     const cause =
       profileSource === 'project'
@@ -1510,6 +1532,12 @@ function liveJobStatus(job) {
 // without parsing any output.
 const JOB_EXIT_CODES = { done: 0, running: 2, error: 3, crashed: 3, canceled: 4, attention: 5 };
 
+function missingJobMessage(id) {
+  const base = `no job ${id} in this repository`;
+  if (fs.existsSync(statePath())) return base;
+  return `${base} (${stateDir()} has no state.json — wrong repo/worktree, or .agy-staff/ was deleted)`;
+}
+
 function cmdStatus(opts) {
   const state = loadState();
   refreshJobs(state);
@@ -1518,7 +1546,7 @@ function cmdStatus(opts) {
 
   if (id) {
     const job = jobs.find((j) => j.id === id);
-    if (!job) die(`no job ${id} in this repository`);
+    if (!job) die(missingJobMessage(id));
     process.stdout.write(JSON.stringify(job, null, 2) + '\n');
     if (job.status === 'running') {
       process.stdout.write(`\nStill running. Log tail:\n`);
@@ -1568,7 +1596,7 @@ async function cmdWait(opts) {
     return [...jobs].reverse().find((j) => j.mode !== 'ask') || jobs.at(-1) || null;
   };
   let job = findTarget();
-  if (!job) die(id ? `no job ${id} in this repository` : 'no agy-staff jobs recorded in this repository');
+  if (!job) die(id ? missingJobMessage(id) : 'no agy-staff jobs recorded in this repository');
 
   const POLL_MS = 200;
   const start = Date.now();
@@ -1576,7 +1604,13 @@ async function cmdWait(opts) {
   while (status === 'running' && Date.now() - start < budget) {
     await sleepMs(Math.min(POLL_MS, budget - (Date.now() - start)));
     job = findTarget();
-    if (!job) die(`job record disappeared from state.json`);
+    if (!job) {
+      die(
+        fs.existsSync(statePath())
+          ? 'job record disappeared from state.json'
+          : `job record disappeared (${stateDir()} has no state.json — .agy-staff/ may have been deleted)`
+      );
+    }
     status = liveJobStatus(job);
   }
 
@@ -1586,7 +1620,7 @@ async function cmdWait(opts) {
 function findJob(id) {
   const jobs = loadState().jobs || [];
   const job = id ? jobs.find((j) => j.id === id) : ([...jobs].reverse().find((j) => j.mode !== 'ask') || jobs.at(-1));
-  if (!job) die(id ? `no job ${id} in this repository` : 'no agy-staff jobs recorded in this repository');
+  if (!job) die(id ? missingJobMessage(id) : 'no agy-staff jobs recorded in this repository');
   return job;
 }
 
@@ -1734,7 +1768,7 @@ function cmdResult(opts) {
   let job;
   if (opts._[0]) {
     job = jobs.find((j) => j.id === opts._[0]);
-    if (!job) die(`no job ${opts._[0]} in this repository`);
+    if (!job) die(missingJobMessage(opts._[0]));
   } else {
     job = [...jobs].reverse().find((j) => j.status !== 'running' && j.mode !== 'ask')
       || [...jobs].reverse().find((j) => j.status !== 'running');
@@ -1761,7 +1795,7 @@ async function cmdCancel(opts) {
   let changed = false, status;
   const job = updateState((state) => {
     const job = state.jobs?.find((j) => j.id === id);
-    if (!job) die(`no job ${id} in this repository`);
+    if (!job) die(missingJobMessage(id));
     status = liveJobStatus(job);
     if (status === 'running') {
       if (!job.spec_file) die('this legacy job has no cancellation request channel; cannot safely signal an unverified stored PID');
@@ -1835,7 +1869,7 @@ function cmdContinue(opts) {
     if (hasLegacyConversation(state, opts.job)) {
       die(`no job ${opts.job} in this repository (${opts.job} is a legacy conversation ID without a job record, such as a pre-0.8.1 \`ask\` run, and cannot be resumed with \`continue --job\`; start a fresh run to create a job ID)`);
     }
-    die(`no job ${opts.job} in this repository`);
+    die(missingJobMessage(opts.job));
   }
   refuseRunningFollowUp(state, prior.conversation_id, prior.id);
   if (!prior.conversation_id) die('this job has no known conversation; use restart <job-id>');

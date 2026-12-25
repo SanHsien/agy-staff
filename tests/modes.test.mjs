@@ -16,6 +16,7 @@ import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
+import { spawnSync } from 'node:child_process';
 import {
   sandbox,
   run,
@@ -271,6 +272,31 @@ describe('tiered git guards: implement', () => {
     const neonBareFamily = run(sb, ['ask', '--model', 'gemini-4-neon', '--effort', 'low', '--prompt', 'neon low']);
     assert.equal(neonBareFamily.code, 0, neonBareFamily.stderr);
     assert.match(neonBareFamily.stderr, /model=gemini-4-neon-low/);
+
+    const orchestratorNeon = run(sb, ['ask', '--model', 'gemini-pro-orchestrator-neon', '--prompt', 'orchestrator']);
+    assert.equal(orchestratorNeon.code, 0, orchestratorNeon.stderr);
+    assert.match(orchestratorNeon.stderr, /model=gemini-pro-orchestrator-neon/);
+  });
+
+  test('--model helium and gemini-helium normalize all four tiers without changing defaults', () => {
+    const sb = sandbox('helium-model');
+    for (const [args, expected] of [
+      [['ask', '--model', 'helium', '--prompt', 'helium default'], 'gemini-helium-medium'],
+      [['ask', '--model', 'helium', '--effort', 'xhigh', '--prompt', 'helium xhigh'], 'gemini-helium-xhigh'],
+      [['ask', '--model', 'gemini-helium', '--effort', 'low', '--prompt', 'helium low'], 'gemini-helium-low'],
+      [['ask', '--model', 'gemini-helium-high', '--prompt', 'helium high'], 'gemini-helium-high'],
+    ]) {
+      const r = run(sb, args);
+      assert.equal(r.code, 0, r.stderr);
+      assert.match(r.stderr, new RegExp(`model=${expected}`));
+      assert.doesNotMatch(r.stderr, /has no "xhigh" effort/);
+      const argv = agyCalls(sb).at(-1);
+      assert.equal(argv[argv.indexOf('--model') + 1], expected);
+    }
+
+    const askDefault = run(sb, ['ask', '--prompt', 'default stays Hydrogen']);
+    assert.equal(askDefault.code, 0, askDefault.stderr);
+    assert.match(askDefault.stderr, /model=gemini-4-hydrogen-low/);
   });
 
   test('implement on a dirty tree injects workspace context instead of refusing', async () => {
@@ -488,6 +514,30 @@ describe('working-tree delta report (review / research)', () => {
     const delta = res.stdout.slice(res.stdout.indexOf('agy modified the working tree'));
     assert.match(delta, /\?\? sneaky\.txt/);
     assert.doesNotMatch(delta, /pre-existing\.txt/);
+  });
+
+  test('a tracked file that was already modified is not in the delta', async () => {
+    const sb = sandbox('delta-review-modified');
+    for (const name of ['a.txt', 'b.txt']) fs.writeFileSync(path.join(sb.repo, name), 'committed\n');
+    const git = (...args) =>
+      spawnSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.com', ...args], { cwd: sb.repo, encoding: 'utf8' });
+    git('add', '.');
+    const commit = git('commit', '-q', '--no-gpg-sign', '-m', 'files');
+    assert.equal(commit.status, 0, commit.stderr);
+    fs.writeFileSync(path.join(sb.repo, 'b.txt'), 'edited by the user\n');
+
+    // a.txt sorts before b.txt, so b.txt is the first status line only before the run
+    const r = run(sb, ['review', '--prompt', 'Review the working tree'], {
+      FAKE_AGY_TOUCH_FILE: path.join(sb.repo, 'a.txt'),
+    });
+    assert.equal(r.code, 0, r.stderr);
+    const id = jobIdOf(r.stdout);
+    assert.equal(await waitForJob(sb, id), 'done');
+
+    const res = run(sb, ['result', id]);
+    const delta = res.stdout.slice(res.stdout.indexOf('agy modified the working tree'));
+    assert.match(delta, /^   M a\.txt$/m);
+    assert.doesNotMatch(delta, /b\.txt/);
   });
 
   test('research reports the delta too', async () => {

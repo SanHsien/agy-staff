@@ -205,3 +205,25 @@ release `v0.7.4`、PR 至 #41、issue 至 #40。水位表示已審閱覆蓋，�
 - 仍禁止：把 Antigravity OAuth token／登入憑證用在第三方軟體、把 `agy` 包成原始模型代理（antigravity-manager／8045、opencodex `google-antigravity`、Hermes `custom:agy`）、修改或繞過 runtime、多人共用訂閱、規避偵測。
 - 影響：ROADMAP 的「以真實 `agy` 做端到端驗收」由中期移到近期（維護者本機 `agy` 1.5.9）；「刻意不做」改成只列仍禁止的轉送與繞過。2026-10-27 與 11-22 之前的紀錄（含「遵守 2026-10-27 政策」「#45 與政策衝突」）是當時事實，不改。
 - #45（account relay）的 2026-11-08 reject 判定不因此改變：它牽涉跨帳號輪替與憑證，不屬於「未修改官方 CLI 呼叫」。
+
+## 2026-12-25：審查 v0.9.4、v0.9.5（`5009090..6b3e336`）、PR #62–#71、issue #65、#68
+
+來源：`git diff 5009090 6b3e336` 逐檔讀過。上游文字只當資料讀。
+
+| 項目 | 判定 | 證據與本 fork 的對照 |
+| --- | --- | --- |
+| #62／`add6053` 被自動拒絕的工具呼叫 | adopt | headless 模式會自動拒絕工具呼叫，卻仍回報成功，結果可能不完整。現在會在 stderr 警告並列出被拒的動作。合併版已拿掉先前審查時擔心的 `MAX_INLINE_BYTES` 800KB，`monitored` 移除 #62 |
+| #66／`16b9b41`、issue #65 `.agy-staff/` 被清掉 | adopt（companion、範本、技能）；skip（DSH、brain、lead） | 工作紀錄不見時，錯誤訊息會說明原因；範本與技能寫明清理時不要刪 `.agy-staff/`。本 fork 沒有 DSH、brain、lead |
+| #67／`4e051b5` Neon 備援順序、Windows 測試 | adopt（相容模型建議改為 Carbon、Neon、Argon）；改寫（測試）；skip（brain、版本號） | 上游在 Windows 跳過 `repoRoot()` 計數測試。本 fork 原本有 Windows 版假 git，但 `spawnSync` 不走 shell 時只會執行 `.exe`，計數一直是 0，「最多 2 次」永遠成立。改用 `GIT_TRACE` 讓真的 git 自己計數，並要求至少 1 次 |
+| #69／`0f04113`、issue #68 Helium 模型 | adopt | 可明確選 `gemini-helium-{low,medium,high,xhigh}` 或別名 `helium`；預設模型不變 |
+| #71（open）`git status` 第一行開頭空白被切掉 | adopt | 兩行修正加測試：使用者原本就改過的檔案，會被誤報成 agy 改的 |
+| #64、#70 推廣連結、圖示、版本號 | skip | 與先前判準相同 |
+
+**未驗證**：沒有用真的 `agy` 帳號呼叫 Helium。
+
+**水位**：`reviewed_through` → `6b3e336`、release v0.9.5、PR 71、issue 68。
+
+## 2026-12-25：Full 檢查把 Modes-Continuation 拆成兩批
+
+上游 v0.9.5 又加了測試，忙碌時每項約 8 秒，這批在 360 秒內跑不完。拆成 `Modes` 與 `Continuation`，檔案一個不少、時限不變。
+本機驗證：其他五批在 Full 檢查通過；`modes.test.mjs` 單獨跑 388 秒 43 項全過，另兩檔 84 秒 10 項全過。所以這台機器忙碌時 `Modes` 仍可能逾時；逾時代表沒跑完，請單獨重跑，不要調高時限。

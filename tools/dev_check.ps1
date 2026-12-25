@@ -121,8 +121,12 @@ if ($Quick) {
             Files = @("tests/jobs.test.mjs", "tests/wait.test.mjs", "tests/observation.test.mjs", "tests/terminal-observation.test.mjs", "tests/streaming.test.mjs")
         },
         [PSCustomObject]@{
-            Name = "Modes-Continuation"
-            Files = @("tests/modes.test.mjs", "tests/model-selection.test.mjs", "tests/continuation.test.mjs")
+            Name = "Modes"
+            Files = @("tests/modes.test.mjs")
+        },
+        [PSCustomObject]@{
+            Name = "Continuation"
+            Files = @("tests/model-selection.test.mjs", "tests/continuation.test.mjs")
         },
         [PSCustomObject]@{
             Name = "Regressions-Recovery"

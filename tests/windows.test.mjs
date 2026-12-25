@@ -49,10 +49,6 @@ test('every spawn and spawnSync in companion/*.mjs passes windowsHide: true', ()
 
 test('repoRoot() memoization: wait invokes git rev-parse at most a constant number of times', () => {
   const sb = sandbox('memo-reporoot');
-  const bin = path.join(sb.root, 'bin');
-  fs.mkdirSync(bin);
-  const countFile = path.join(sb.root, 'git-count');
-  fs.writeFileSync(countFile, '0');
 
   // Dispatch a background job that takes ~1000ms so wait performs multiple poll cycles
   const dispatch = run(sb, ['staffer', '--timeout', '15s', '--prompt', 'task'], {
@@ -60,55 +56,16 @@ test('repoRoot() memoization: wait invokes git rev-parse at most a constant numb
   });
   const id = jobIdOf(dispatch.stdout);
 
-  // Fake git wrapper: increments counter on rev-parse --show-toplevel and returns sb.repo
-  const isWin = process.platform === 'win32';
-  let realGit = 'git';
-  try {
-    const probe = isWin
-      ? spawnSync('where.exe', ['git'], { encoding: 'utf8' })
-      : spawnSync('which', ['git'], { encoding: 'utf8' });
-    const firstLine = probe.stdout?.split(/\r?\n/).find(l => l.trim());
-    if (firstLine) realGit = firstLine.trim();
-  } catch {}
-
-  const scriptContent = `import fs from 'node:fs';
-import { spawnSync } from 'node:child_process';
-const args = process.argv.slice(2);
-if (args.includes('rev-parse') && args.includes('--show-toplevel')) {
-  const c = Number(fs.readFileSync(${JSON.stringify(countFile)}, 'utf8') || '0');
-  fs.writeFileSync(${JSON.stringify(countFile)}, String(c + 1));
-  process.stdout.write(${JSON.stringify(sb.repo + '\n')});
-  process.exit(0);
-}
-const res = spawnSync(${JSON.stringify(realGit)}, args, { encoding: 'utf8' });
-if (res.stdout) process.stdout.write(res.stdout);
-if (res.stderr) process.stderr.write(res.stderr);
-process.exit(res.status ?? 0);
-`;
-
-  if (isWin) {
-    const runnerPath = path.join(bin, 'git-runner.mjs');
-    fs.writeFileSync(runnerPath, scriptContent);
-    fs.writeFileSync(
-      path.join(bin, 'git.cmd'),
-      `@echo off\r\n"${process.execPath}" "${runnerPath}" %*\r\n`
-    );
-  } else {
-    fs.writeFileSync(
-      path.join(bin, 'git'),
-      `#!${process.execPath}\n${scriptContent}`,
-      { mode: 0o755 }
-    );
-  }
-
-  const waitRes = run(sb, ['wait', id], {
-    PATH: `${bin}${path.delimiter}${process.env.PATH}`,
-  });
+  // Let git count itself. A fake git on PATH is never picked up on Windows, where
+  // spawnSync without a shell only runs .exe files, so that count stayed at 0.
+  const trace = path.join(sb.root, 'git-trace.log');
+  const waitRes = run(sb, ['wait', id], { GIT_TRACE: trace });
   assert.equal(waitRes.code, 0, waitRes.stderr);
 
-  const count = Number(fs.readFileSync(countFile, 'utf8'));
+  const count = fs.readFileSync(trace, 'utf8').split('\n')
+    .filter((line) => /built-in: git rev-parse .*--show-toplevel/.test(line)).length;
   // With memoization, git rev-parse is called once on initial load/resolution instead of on every poll
-  assert.ok(count <= 2, `expected at most 2 git rev-parse calls, got ${count}`);
+  assert.ok(count >= 1 && count <= 2, `expected 1-2 git rev-parse calls, got ${count}`);
 });
 
 test('parseWindowsProcessTable: parses PowerShell table output into process rows', () => {
