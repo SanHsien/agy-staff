@@ -227,3 +227,9 @@ release `v0.7.4`、PR 至 #41、issue 至 #40。水位表示已審閱覆蓋，�
 
 上游 v0.9.5 又加了測試，忙碌時每項約 8 秒，這批在 360 秒內跑不完。拆成 `Modes` 與 `Continuation`，檔案一個不少、時限不變。
 本機驗證：其他五批在 Full 檢查通過；`modes.test.mjs` 單獨跑 388 秒 43 項全過，另兩檔 84 秒 10 項全過。所以這台機器忙碌時 `Modes` 仍可能逾時；逾時代表沒跑完，請單獨重跑，不要調高時限。
+
+## 2026-12-26：CI 只在 Windows 跑
+
+維護者只使用 Windows（2026-12-22 決定不維護 macOS 與 Linux）。`ci.yml` 的 Ubuntu 測試已移除；Windows gate 跑 Pi skills 一致性、完整測試與文件連結。
+
+**重審條件**：要在 Linux 或 macOS 上實際使用時。

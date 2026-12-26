@@ -33,7 +33,7 @@
 | **上游追蹤水位** | `tools/upstream_baseline.json` + `tools/check_upstream_updates.py`（每週 Actions） | 無 |
 | **AI 代理規範** | `AGENTS.md`、`.cursor/rules/no-upstream-pr.mdc` | 僅 `.agents/` 提示詞範本 |
 | **連結檢查** | `tools/check_links.py` | 無 |
-| **CI 測試** | 包含 Windows 與 Ubuntu 雙平台完整測試，含 CodeQL 靜態分析 | 上游 Windows 測試受手動審查環境限制 |
+| **CI 測試** | 在 Windows 跑完整測試，另有 CodeQL 靜態分析 | 上游 Windows 測試受手動審查環境限制 |
 
 ---
 
