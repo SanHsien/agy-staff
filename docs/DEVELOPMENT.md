@@ -53,3 +53,23 @@ gh auth status
 - **角色修改規範**：修改或新增 Persona 時，請直接編輯 `skills/<persona>/SKILL.md`。完成後執行 `npm run generate:pi` 更新對應的 Pi 擴充，再以 `npm run check:pi` 確認無遺漏。
 - **測試隔離**：測試執行使用 `tests/fake-agy.mjs` 與暫存目錄，不應依賴本機網路或個人認證金鑰。
 - **對外防護**：每個 clone 請確保執行 `gh repo set-default SanHsien/agy-staff`，避免意外向母倉庫送出 Pull Request。
+
+## 2026-12-28 Windows 官方 CLI 端到端驗收
+
+用 `agy --version` 確認本機官方 CLI 是 1.6.4。`agy models` 列出 Neon 與 Hydrogen 各四個強度。從空的暫存 Git 目錄呼叫本庫 `companion/agy-companion.mjs`，使用已登入的 CLI 和無工具的 `ask` 模式。未讀取或轉送登入憑證，未使用付費 API 金鑰。
+
+先在 repo 根目錄解析下列 `$companion` 路徑，再切到空的暫存 Git 目錄執行後三行。這兩次實際委派會消耗 CLI 帳號的訂閱額度，不納入自動測試。
+
+```powershell
+$companion = (Resolve-Path 'companion/agy-companion.mjs').Path
+agy models
+node $companion ask --model neon --effort low --restricted --timeout 90s --prompt 'Return exactly AGY-NEON-OK. Do not use tools or read files.'
+node $companion ask --model hydrogen --effort low --restricted --timeout 90s --prompt 'Return exactly AGY-HYDROGEN-OK. Do not use tools or read files.'
+```
+
+| 選模 | 實際模型 | 一輪回覆 | CLI 結束碼 |
+| --- | --- | --- | --- |
+| neon | `gemini-4-neon-low` | `AGY-NEON-OK` | 0 |
+| hydrogen | `gemini-4-hydrogen-low` | `AGY-HYDROGEN-OK` | 0 |
+
+兩次皆回報 `profile=restricted` 與 `agy_status=SUCCESS`。這是選模、呼叫與回覆的驗收，不涵蓋有工具權限的長時間背景工作。

@@ -5,12 +5,13 @@
 
 ## 現況
 
-Windows 優先維護 fork（上游 `keli-wen/agy-staff`，預設分支 `master`），把 Google Antigravity CLI（`agy`）當「小弟」委派的外掛，支援 Claude Code、Codex CLI、Pi；與上游無共同祖先是 2026-10-24 單一 commit 的已知結果，不是缺陷。審查水位在 `tools/upstream_baseline.json`（release v0.9.3、PR 63、issue 59，2026-11-22 審查；PR #62 釘在 `monitored`）。健康：2026-11-08 查：Dependabot 與 Code scanning open 告警各 0（`gh api repos/SanHsien/agy-staff/{dependabot,code-scanning}/alerts?state=open`）；2026-10-29 查到 open PR 0、Dependabot 與 Code scanning 告警各 0，`CI`、`CodeQL`、`Dependency freshness`、`Generated skills consistency`、`Upstream check` 在 `main` 最近一次皆 success；issues 在此 repo 停用，所以 issue 數是「未查到」；沒有 release（2026-10-29 `gh` 查詢）。**使用限制**：維護者 2026-10-27 政策禁止第三方 agent 經 `agy -p` 使用 Antigravity 個人訂閱，因此本 repo 的測試一律用假的 `agy`（`tests/continuation.test.mjs:85` 的 `FAKE_AGY`），任何 agent 都不得為了驗證而實際呼叫 `agy`。
+Windows 優先維護 fork（上游 `keli-wen/agy-staff`，預設分支 `master`），把 Google Antigravity CLI（`agy`）當「小弟」委派的外掛，支援 Claude Code、Codex CLI、Pi；與上游無共同祖先是 2026-10-24 單一 commit 的已知結果，不是缺陷。審查水位在 `tools/upstream_baseline.json`（release v0.9.3、PR 63、issue 59，2026-11-22 審查；PR #62 釘在 `monitored`）。健康：2026-11-08 查：Dependabot 與 Code scanning open 告警各 0（`gh api repos/SanHsien/agy-staff/{dependabot,code-scanning}/alerts?state=open`）；2026-10-29 查到 open PR 0、Dependabot 與 Code scanning 告警各 0，`CI`、`CodeQL`、`Dependency freshness`、`Generated skills consistency`、`Upstream check` 在 `main` 最近一次皆 success；issues 在此 repo 停用，所以 issue 數是「未查到」；沒有 release（2026-10-29 `gh` 查詢）。**使用限制**依 [2026-12-21 決策](docs/DECISIONS.md)，可用未修改的官方 `agy -p` 做工具或子代理。自動回歸沿用 `tests/fake-agy.mjs`，避免消耗訂閱額度。不得轉送登入憑證或把訂閱包成模型代理。
+
+2026-12-28 在 Windows 使用本機官方 `agy` 1.6.4 完成 Neon、Hydrogen 的實際委派。先前盤點為 1.5.9，這次未降版。見 [Windows 驗收](docs/DEVELOPMENT.md)。
 
 ## 近期：可以直接動手
 | 項目 | 為什麼 | 驗收方式 | 建議執行者 | 證據 |
 | --- | --- | --- | --- | --- |
-| 以真實 `agy` 做端到端驗收 | 維護者 2026-12-21 已放寬 Antigravity 政策（條款第 6 條允許從另一個 harness 以未修改的官方 CLI 呼叫 `agy -p`），原本因舊政策擋住的真實驗收現在可做；假 `agy`（`tests/fake-agy.mjs`）只覆蓋行為，沒驗過真實 CLI | 用維護者本機 `agy` 1.5.9 跑一次委派（至少 `agy models` 與一則 headless 委派，含 Neon／Hydrogen 選模與 11-22 移植的 Neon 路徑），結果與日期寫進 `docs/DEVELOPMENT.md`；只用官方未修改 CLI，不轉送 OAuth token、不包成模型代理、不多人共用 | Claude Sonnet | `docs/DECISIONS.md`「2026-12-21」；`agent-assets` `rules/GLOBAL_RULES.md` 第 14 條；`tests/continuation.test.mjs:85`（假 agy） |
 
 ## 中期：等條件成立再做
 | 項目 | 觸發條件 | 驗收方式 | 建議執行者 | 證據 |

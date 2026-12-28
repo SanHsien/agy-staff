@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { sandbox, run, agyCalls, jobIdOf, promptOf } from './helpers.mjs';
+import { sandbox, run, agyCalls, jobIdOf, promptOf, waitForJob } from './helpers.mjs';
 
 const state = sb => JSON.parse(fs.readFileSync(path.join(sb.repo, '.agy-staff/state.json'), 'utf8'));
 const timeoutEnv = {
@@ -10,7 +10,9 @@ const timeoutEnv = {
   FAKE_AGY_RESPONSE: '', FAKE_AGY_EXIT: '1', FAKE_AGY_CONVERSATION_ID: 'timed-out',
 };
 
-test('#8 foreground timeout persists configuration and signals attention without retrying', () => {
+// These checks assert the final CLI result, not how fast a Windows worker starts.
+// Wait for the worker's result first. Keep the actual wait command and every exit-code check.
+test('#8 foreground timeout persists configuration and signals attention without retrying', async () => {
   const sb = sandbox('timeout-foreground');
   const r = run(sb, ['ask', '--model', 'gemini-3.8-flash-high', '--timeout', '2m', '--prompt', 'question'], timeoutEnv);
   assert.equal(r.code, 5, r.stdout + r.stderr);
@@ -23,7 +25,8 @@ test('#8 foreground timeout persists configuration and signals attention without
   assert.equal(state(sb).jobs.find(j => j.id === askJobId).status, 'attention');
   assert.equal(agyCalls(sb).length, 1);
   run(sb, ['ask', '--prompt', 'other'], { FAKE_AGY_CONVERSATION_ID: 'other-ask' });
-  run(sb, ['research', '--prompt', 'unrelated'], { FAKE_AGY_CONVERSATION_ID: 'other-mode' });
+  const other = run(sb, ['research', '--prompt', 'unrelated'], { FAKE_AGY_CONVERSATION_ID: 'other-mode' });
+  await waitForJob(sb, jobIdOf(other.stdout));
   assert.equal(run(sb, ['wait', '--timeout', '10s']).code, 0);
   const continued = run(sb, ['continue', '--job', askJobId, '--timeout', '4m', '--prompt', 'continue']);
   assert.equal(continued.code, 0, continued.stderr);
@@ -35,13 +38,14 @@ test('#8 foreground timeout persists configuration and signals attention without
 });
 
 for (const status of ['ERROR', 'TIMEOUT']) {
-  test(`#8 background ${status} timeout preserves partial work and resumes original persona`, () => {
+  test(`#8 background ${status} timeout preserves partial work and resumes original persona`, async () => {
     const sb = sandbox('timeout-background');
     fs.writeFileSync(path.join(sb.repo, 'pre-existing.txt'), 'user work');
     const start = run(sb, ['implement', '--restricted', '--model', 'gemini-3.8-flash-low', '--timeout', '10m', '--prompt', 'task'], {
       ...timeoutEnv, FAKE_AGY_STATUS: status, FAKE_AGY_TOUCH_FILE: 'partial.txt',
     });
     const id = jobIdOf(start.stdout);
+    await waitForJob(sb, id);
     const result = run(sb, ['wait', id, '--timeout', '10s']);
     assert.equal(result.code, 5, result.stdout + result.stderr);
     assert.match(result.stdout, /partial.txt/);
@@ -66,6 +70,7 @@ for (const status of ['ERROR', 'TIMEOUT']) {
     run(sb, ['ask', '--prompt', 'another task'], { FAKE_AGY_CONVERSATION_ID: 'other' });
     const resumed = run(sb, ['continue', '--job', id, '--timeout', '20m', '--prompt', 'finish']);
     const childId = jobIdOf(resumed.stdout);
+    await waitForJob(sb, childId);
     assert.equal(run(sb, ['wait', childId, '--timeout', '10s']).code, 0);
     const argv = agyCalls(sb).at(-1);
     assert.equal(argv[argv.indexOf('--model') + 1], 'gemini-3.8-flash-low');
@@ -92,7 +97,7 @@ test('#8 unrelated errors and timeout without conversation stay errors; complete
   assert.match(complete.stdout, /finished answer/);
 });
 
-test('#8 explicit foreground timeout and background no-ID/ceiling boundaries', () => {
+test('#8 explicit foreground timeout and background no-ID/ceiling boundaries', async () => {
   const sb = sandbox('timeout-state-boundaries');
   const explicit = run(sb, ['ask', '--prompt', 'question'], { ...timeoutEnv, FAKE_AGY_STATUS: 'TIMEOUT' });
   assert.equal(explicit.code, 5);
@@ -101,11 +106,13 @@ test('#8 explicit foreground timeout and background no-ID/ceiling boundaries', (
     assert.equal(r.code, 1, r.stderr);
   }
   const noId = jobIdOf(run(sb, ['staffer', '--prompt', 'task'], { ...timeoutEnv, FAKE_AGY_CONVERSATION_ID: '' }).stdout);
+  await waitForJob(sb, noId);
   assert.equal(run(sb, ['wait', noId, '--timeout', '10s']).code, 3);
   const missing = JSON.parse(run(sb, ['observe', noId]).stdout);
   assert.equal(missing.status, 'error');
   assert.equal(missing.recovery.continue, null);
   const capped = jobIdOf(run(sb, ['staffer', '--timeout', '120m', '--prompt', 'task'], timeoutEnv).stdout);
+  await waitForJob(sb, capped);
   assert.equal(run(sb, ['wait', capped, '--timeout', '10s']).code, 5);
   const packet = JSON.parse(run(sb, ['observe', capped]).stdout);
   assert.equal(packet.recovery.suggested_timeout, '120m');
@@ -113,15 +120,17 @@ test('#8 explicit foreground timeout and background no-ID/ceiling boundaries', (
   assert.match(run(sb, ['result', capped]).stdout, /narrower task/);
 });
 
-test('#9 both execution paths attach the repository even when launched in a subdirectory with spaces', () => {
+test('#9 both execution paths attach the repository even when launched in a subdirectory with spaces', async () => {
   const sb = sandbox('attached-workspace');
   const nested = path.join(sb.repo, 'sub dir'); fs.mkdirSync(nested);
   const caller = { ...sb, repo: nested };
   assert.equal(run(caller, ['ask', '--prompt', 'question']).code, 0);
   for (const profile of ['--restricted', '--unrestricted']) {
     const id = jobIdOf(run(caller, ['staffer', profile, '--prompt', 'task']).stdout);
+    await waitForJob(sb, id);
     assert.equal(run(sb, ['wait', id, '--timeout', '10s']).code, 0);
     const resumed = jobIdOf(run(sb, ['continue', '--job', id, '--prompt', 'follow up']).stdout);
+    await waitForJob(sb, resumed);
     assert.equal(run(sb, ['wait', resumed, '--timeout', '10s']).code, 0);
   }
   for (const argv of agyCalls(sb)) {
@@ -131,9 +140,10 @@ test('#9 both execution paths attach the repository even when launched in a subd
   }
 });
 
-test('#9 non-git workspace attaches the launch directory', () => {
+test('#9 non-git workspace attaches the launch directory', async () => {
   const sb = sandbox('attached-no-git', { git: false });
   const id = jobIdOf(run(sb, ['staffer', '--restricted', '--prompt', 'task']).stdout);
+  await waitForJob(sb, id);
   assert.equal(run(sb, ['wait', id, '--timeout', '10s']).code, 0);
   const argv = agyCalls(sb)[0];
   assert.equal(argv[argv.indexOf('--add-dir') + 1], sb.repo);
