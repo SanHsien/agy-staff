@@ -135,3 +135,7 @@ PR／issue 於 2026-11-13 以 gh 查詢：PR #55、#56、#58、#60 已合併，i
 - #62：defer，釘 head `58b89c7` 於 `monitored`；合併後只考慮移植 denied_actions 警告。
 
 水位推進為 v0.9.3、PR 63、issue 59，日期 2026-11-22。逐筆證據見 `DECISIONS.md` 同日條目。
+
+## 2026-12-30：issue 水位推進到 #72
+
+上游沒有新 release，仍是 v0.9.5；PR 水位 71 不變。#72 只影響 DSH 側邊欄，本 fork 沒有收。理由見 `DECISIONS.md` 同日條目。

@@ -233,3 +233,9 @@ release `v0.7.4`、PR 至 #41、issue 至 #40。水位表示已審閱覆蓋，�
 維護者只使用 Windows（2026-12-22 決定不維護 macOS 與 Linux）。`ci.yml` 的 Ubuntu 測試已移除；Windows gate 跑 Pi skills 一致性、完整測試與文件連結。
 
 **重審條件**：要在 Linux 或 macOS 上實際使用時。
+
+## 2026-12-30：上游 issue #72（不適用）
+
+DSH 0.4.0-rc.1 改了讀檔介面，側邊欄讀不到 `.agy-staff` 狀態。本 fork 沒有收 DSH 側邊欄（見 2026-11-22 v0.9.3 審查），所以不受影響。
+
+**重審條件**：決定引進 DSH 支援時。
